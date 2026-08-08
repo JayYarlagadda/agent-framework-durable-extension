@@ -7,6 +7,7 @@ import warnings
 from typing import TYPE_CHECKING
 
 from . import _constants
+from ._agent_context import DurableAgentContext
 from ._async_bridge import run_agent_coroutine
 from ._callbacks import AgentCallbackContext, AgentResponseCallbackProtocol
 from ._client import DurableAIAgentClient
@@ -137,6 +138,7 @@ __all__ = [
     "DurableAIAgentClient",
     "DurableAIAgentOrchestrationContext",
     "DurableAIAgentWorker",
+    "DurableAgentContext",
     "DurableAgentExecutor",
     "DurableAgentSession",
     "DurableAgentState",

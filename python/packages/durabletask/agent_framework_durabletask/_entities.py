@@ -20,6 +20,7 @@ from agent_framework import (
 )
 from durabletask.entities import DurableEntity
 
+from ._agent_context import DurableAgentContext, _reset_current, _set_current
 from ._callbacks import AgentCallbackContext, AgentResponseCallbackProtocol
 from ._durable_agent_state import (
     DurableAgentState,
@@ -101,6 +102,21 @@ class AgentEntityStateProviderMixin:
         self.persist_state()
         logger.debug("[AgentEntityStateProviderMixin.reset] State reset complete")
 
+    def schedule_new_orchestration(
+        self,
+        orchestration_name: str,
+        input: Any | None = None,
+        *,
+        instance_id: str | None = None,
+    ) -> str:
+        """Schedule an orchestration from the running entity.
+
+        Hosts that support starting orchestrations from agent tools override this.
+        """
+        raise NotImplementedError(
+            "This durable agent host does not support scheduling orchestrations from tools."
+        )
+
 
 class AgentEntity:
     """Platform-agnostic agent execution logic.
@@ -171,6 +187,8 @@ class AgentEntity:
         state_request = DurableAgentStateRequest.from_run_request(run_request)
         self.state.data.conversation_history.append(state_request)
 
+        # Expose orchestration scheduling to tools invoked during this run.
+        context_token = _set_current(DurableAgentContext(self._state_provider))
         try:
             chat_messages: list[Message] = [
                 replayable_message
@@ -212,6 +230,9 @@ class AgentEntity:
             self.persist_state()
 
             return error_response
+
+        finally:
+            _reset_current(context_token)
 
     @staticmethod
     def _to_replayable_message(message: DurableAgentStateMessage) -> Message | None:
@@ -372,3 +393,14 @@ class DurableTaskEntityStateProvider(DurableEntity, AgentEntityStateProviderMixi
 
     def _get_session_id_from_entity(self) -> str:
         return self.entity_context.entity_id.key
+
+    def schedule_new_orchestration(
+        self,
+        orchestration_name: str,
+        input: Any | None = None,
+        *,
+        instance_id: str | None = None,
+    ) -> str:
+        return DurableEntity.schedule_new_orchestration(
+            self, orchestration_name, input, instance_id=instance_id
+        )
